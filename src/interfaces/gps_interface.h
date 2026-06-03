@@ -72,6 +72,11 @@ namespace xbot {
 
                     FixType fix_type;
                     RTKType rtk_type;
+
+                    // Detailed receiver quality, mirrored into xbot_msgs/GpsStatus for the
+                    // dashboard chip and the heatmap GPS-quality correlation in the openmower-app.
+                    uint16_t satellite_count = 0;  // SVs used in the nav solution
+                    float pdop = 0.0f;             // Position Dilution of Precision (lower = better)
                 };
 
                 struct ImuState {

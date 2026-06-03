@@ -79,6 +79,9 @@ xbot::driver::gps::NmeaGpsInterface::NmeaGpsInterface() : GpsInterface(), gps(pa
 
         gps_state_.position_accuracy = fix.horizontalAccuracy();
 
+        gps_state_.satellite_count = static_cast<uint16_t>(fix.trackingSatellites);
+        gps_state_.pdop = static_cast<float>(fix.dilution);  // PDOP from GSA, 0 if receiver omits GSA
+
         // speed in m/s
         double speed = fix.speed / 3.6;
         double angle_rad = fix.travelAngle * M_PI / 180.0;

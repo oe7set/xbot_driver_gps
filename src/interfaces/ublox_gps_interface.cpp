@@ -213,6 +213,9 @@ namespace xbot {
                 gps_state_.pos_u = u - datum_u_;
                 gps_state_.position_accuracy = (double) msg->hAcc / 1000.0;
 
+                gps_state_.satellite_count = msg->numSV;
+                gps_state_.pdop = static_cast<float>(msg->pDOP) / 100.0f;  // NAV-PVT pDOP scale 0.01
+
                 gps_state_.vel_e = msg->velE / 1000.0;
                 gps_state_.vel_n = msg->velN / 1000.0;
                 gps_state_.vel_u = -msg->velD / 1000.0;

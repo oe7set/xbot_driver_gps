@@ -11,6 +11,7 @@
 #include "xbot_msgs/WheelTick.h"
 #include "geometry_msgs/PoseWithCovariance.h"
 #include "xbot_msgs/AbsolutePose.h"
+#include "xbot_msgs/GpsStatus.h"
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include "std_msgs/UInt32.h"
@@ -29,6 +30,7 @@ using namespace nmea;
 
 ros::Publisher pose_pub;
 ros::Publisher xbot_pose_pub;
+ros::Publisher gps_status_pub;
 ros::Publisher latency_pub1;
 ros::Publisher latency_pub2;
 ros::Publisher latency_pub3;
@@ -189,11 +191,39 @@ void convert_gps_result(const GpsInterface::GpsState &state, xbot_msgs::Absolute
 
 }
 
+// Map the driver's fix/RTK state onto xbot_msgs/GpsStatus.fix_type (0..5),
+// matching mower_comms_v2's GpsServiceInterface so v1 and v2 look identical to
+// the dashboard chip and the heatmap GPS-quality correlation in the openmower-app.
+uint8_t derive_gps_status_fix_type(const GpsInterface::GpsState &state) {
+    if (state.rtk_type == GpsInterface::GpsState::RTK_FIX) return 5;    // RTK fixed
+    if (state.rtk_type == GpsInterface::GpsState::RTK_FLOAT) return 4;  // RTK float
+    switch (state.fix_type) {
+        case GpsInterface::GpsState::FIX_3D:
+        case GpsInterface::GpsState::GNSS_DR_COMBINED:
+            return 2;  // 3D
+        case GpsInterface::GpsState::FIX_2D:
+            return 1;  // 2D
+        default:
+            return 0;  // no fix / DR only
+    }
+}
+
 void gps_state_received(const GpsInterface::GpsState &state) {
     // new state received, publish
     convert_gps_result(state, pose_result);
     xbot_pose_pub.publish(pose_result);
     pose_pub.publish(pose_result.pose);
+
+    // Detailed receiver status for the openmower-app dashboard chip and the
+    // heatmap GPS-quality correlation. v1 has no separate status message from
+    // the receiver, so derive it from the same GpsState we already parsed.
+    xbot_msgs::GpsStatus gps_status;
+    gps_status.header.stamp = ros::Time::now();
+    gps_status.header.frame_id = "gps";
+    gps_status.fix_type = derive_gps_status_fix_type(state);
+    gps_status.satellite_count = state.satellite_count;
+    gps_status.pdop = state.pdop;
+    gps_status_pub.publish(gps_status);
 
     // send feedback to VRS
     generate_nmea(state.pos_lat, state.pos_lon);
@@ -328,6 +358,7 @@ int main(int argc, char **argv) {
     vrs_nmea_pub = n.advertise<nmea_msgs::Sentence>("/nmea", 10);
     pose_pub = paramNh.advertise<geometry_msgs::PoseWithCovariance>("pose", 10);
     xbot_pose_pub = paramNh.advertise<xbot_msgs::AbsolutePose>("xb_pose", 10);
+    gps_status_pub = paramNh.advertise<xbot_msgs::GpsStatus>("gps_status", 1);
     imu_pub = paramNh.advertise<sensor_msgs::Imu>("imu", 10);
 
 
